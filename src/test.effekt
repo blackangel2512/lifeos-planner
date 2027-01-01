@@ -1,7 +1,8 @@
 module src/test
 
 import test
-import src/lib
+import src/cli
+import io/console
 import src/task
 import src/tasks
 import list
@@ -10,9 +11,19 @@ import src/time
 import result
 
 def main() = mainSuite("SmartTask Planner") {
-  test("Hello world") {
-    assert(helloWorld(), "Hello, world!")
+  test("Help lists available commands and exit stops the session") {
+    val output = runSession(["help", "exit", "ignored"])
+    assert(output.filter { line => line == "planner>" }.size, 2)
+    assert(output.any { line => line == "  help  Show available commands" }, true)
+    assert(output.any { line => line == "  exit  End the session" }, true)
   }
+
+  test("Unknown commands explain how to get help and prompt again") {
+    val output = runSession(["oops", "exit"])
+    assert(output.any { line => line == "Unknown command 'oops'. Type 'help' for available commands." }, true)
+    assert(output.filter { line => line == "planner>" }.size, 2)
+  }
+
   val deadline = Deadline(2, 600)
   val study = TaskInput("Study", "high", deadline, 30)
   val existing = Task(42, "Read", Low(), Deadline(1, 540), 15, true)
@@ -167,4 +178,26 @@ def withTestTasks[A] { body: => A / TaskManagement }: A =
 def taskTitle(id: Int): String / TaskManagement = do lookupTask(id) match {
   case Some(task) => task.title
   case None() => ""
+}
+
+// Exercise the real loop without reading from the terminal.
+def runSession(commands: List[String]): List[String] = {
+  var pending = commands
+  var output: List[String] = []
+  try {
+    runCli()
+    output
+  } with Console {
+    def readLine() = pending match {
+      case Nil() => ["Unexpected read after last command"]
+      case Cons(command, rest) => {
+        pending = rest
+        resume(command)
+      }
+    }
+    def writeLine(line) = {
+      output = output.append([line])
+      resume(())
+    }
+  }
 }

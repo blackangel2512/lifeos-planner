@@ -1,5 +1,9 @@
-module main // must be named same as the file!
+module main
 
-import src/lib
+import io/console
+import src/cli
 
-def main(): Unit = println(helloWorld())
+def main(): Unit = {
+  with console;
+  runCli()
+}
