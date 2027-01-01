@@ -1,0 +1,35 @@
+module src/tasks
+
+import src/task
+import list
+import option
+
+interface TaskManagement {
+  def lookupTask(id: Int): Option[Task]
+  def listTasks(): List[Task]
+  // Insert a new ID or replace the task at its existing position.
+  def saveTask(task: Task): Unit
+}
+
+def findById(tasks: List[Task], id: Int): Option[Task] = tasks match {
+  case Nil() => None()
+  case Cons(task, rest) =>
+    if (task.id == id) Some(task) else findById(rest, id)
+}
+
+def withTasks[A](initial: List[Task]) { body: => A / TaskManagement }: A = {
+  var tasks = initial
+  try { body() } with TaskManagement {
+    def lookupTask(id) = resume(findById(tasks, id))
+    def listTasks() = resume(tasks)
+    def saveTask(task) = {
+      tasks = findById(tasks, task.id) match {
+        case None() => tasks.append([task])
+        case Some(_) => tasks.map { current =>
+          if (current.id == task.id) task else current
+        }
+      }
+      resume(())
+    }
+  }
+}
