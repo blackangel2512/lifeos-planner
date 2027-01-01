@@ -10,20 +10,74 @@ def main() = mainSuite("SmartTask Planner") {
   test("Hello world") {
     assert(helloWorld(), "Hello, world!")
   }
+  val deadline = Deadline(2, 600)
+  val study = TaskInput("Study", "high", deadline, 30)
+  val existing = Task(42, "Read", Low(), Deadline(1, 540), 15, true)
 
   test("Identical titles keep distinct task IDs") {
-    val first = newTask(1, "Study", High(), Deadline(2, 600), 30)
-    val second = newTask(2, "Study", High(), Deadline(2, 600), 30)
-
-    assert(first.title, second.title)
-    assert(first.id, 1)
-    assert(second.id, 2)
+    newTask(1, study) match {
+      case Failure(message) => assert(false, true, message)
+      case Success(first) => newTask(2, study) match {
+        case Failure(message) => assert(false, true, message)
+        case Success(second) => {
+          assert(first.title, second.title)
+          assert(first.id, 1)
+          assert(second.id, 2)
+        }
+      }
+    }
   }
 
   test("New tasks start unfinished") {
-    val task = newTask(42, "Read", Medium(), Deadline(3, 900), 45)
-    assert(task.completed, false)
+    newTask(42, study) match {
+      case Failure(message) => assert(false, true, message)
+      case Success(task) => assert(task.completed, false)
+    }
   }
+
+  test("Edits replace editable fields and preserve identity and completion") {
+    editTask(existing, study) match {
+      case Failure(message) => assert(false, true, message)
+      case Success(updated) => {
+        assert(updated.id, 42)
+        assert(updated.completed, true)
+        assert(updated.title, "Study")
+        assert(updated.durationMinutes, 30)
+        assert(updated.deadline.day, 2)
+        assert(updated.deadline.minuteOfDay, 600)
+        assert(updated.priority match { case High() => true; case _ => false }, true)
+      }
+    }
+  }
+
+  test("Creation and editing report the same invalid field") {
+    def errorMessage(outcome: Result[Task, String]): String = outcome match {
+      case Failure(message) => message
+      case Success(_) => ""
+    }
+    def checkInvalid(input: TaskInput, expected: String) = {
+      assert(errorMessage(newTask(1, input)), expected)
+      assert(errorMessage(editTask(existing, input)), expected)
+    }
+    checkInvalid(TaskInput("", "high", deadline, 30), "Title must not be blank.")
+    checkInvalid(TaskInput("  \t ", "high", deadline, 30), "Title must not be blank.")
+    checkInvalid(TaskInput("Study", "urgent", deadline, 30), "Priority must be low, medium or high.")
+    checkInvalid(TaskInput("Study", "low", deadline, 0), "Duration must be a positive number of minutes.")
+    checkInvalid(TaskInput("Study", "medium", deadline, -1), "Duration must be a positive number of minutes.")
+  }
+
+  test("A failed edit leaves all original fields intact") {
+    val invalid = TaskInput("Changed", "unknown", deadline, 90)
+    assert(editTask(existing, invalid).isFailure, true)
+    assert(existing.id, 42)
+    assert(existing.title, "Read")
+    assert(existing.priority match { case Low() => true; case _ => false }, true)
+    assert(existing.deadline.day, 1)
+    assert(existing.deadline.minuteOfDay, 540)
+    assert(existing.durationMinutes, 15)
+    assert(existing.completed, true)
+  }
+
 
   test("09:30 is 570 minutes since midnight") {
     assert(parseTime("09:30") match {
