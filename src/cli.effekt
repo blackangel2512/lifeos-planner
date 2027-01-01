@@ -22,12 +22,26 @@ def runCli(): Unit / { Console, TaskManagement } = {
         do writeLine("Available commands")
         do writeLine("  add   Create a task")
         do writeLine("  edit  Change one field by task ID")
+        do writeLine("  complete  Mark a task as done")
+        do writeLine("  delete    Remove a task")
         do writeLine("  list  Show all tasks")
         do writeLine("  help  Show available commands")
         do writeLine("  exit  End the session")
       }
       case "add" => addTask()
-      case "edit" => editTaskById()
+      case "edit" => withSelectedTask { task =>
+        val updated = editTask(task, readEdit(task)).value
+        do saveTask(updated)
+        do writeLine("Updated " ++ formatTask(updated))
+      }
+      case "complete" => withSelectedTask { task =>
+        completeTask(task)
+        do writeLine("Completed task #" ++ task.id.show ++ ".")
+      }
+      case "delete" => withSelectedTask { task =>
+        do removeTask(task.id)
+        do writeLine("Deleted task #" ++ task.id.show ++ ".")
+      }
       case "list" => showTasks()
       case "exit" => running = false
       case "" => ()
@@ -62,7 +76,7 @@ def addTask(): Unit / { Console, TaskManagement } = {
     val minute = readTime()
     val duration = readNumber("Duration in minutes:")
     val input = TaskInput(title, priority, Deadline(day, minute), duration)
-    val task = newTask(nextTaskId(), input).value
+    val task = newTask(do nextTaskId(), input).value
     do saveTask(task)
     do writeLine("Added task #" ++ task.id.show ++ ".")
   } with throw[String] { message => do writeLine(message) }
@@ -90,16 +104,14 @@ def readEdit(task: Task): TaskInput / { Console, throw[String] } = {
   }
 }
 
-def editTaskById(): Unit / { Console, TaskManagement } = {
+def withSelectedTask { action: Task => Unit / throw[String] }: Unit / { Console, TaskManagement } = {
   try {
     val id = readNumber("Task ID:")
     val task = (do lookupTask(id)) match {
       case None() => do throw("No task with ID #" ++ id.show ++ ". Type 'list' to see tasks.")
       case Some(found) => found
     }
-    val updated = editTask(task, readEdit(task)).value
-    do saveTask(updated)
-    do writeLine("Updated " ++ formatTask(updated))
+    action(task)
   } with throw[String] { message => do writeLine(message) }
 }
 

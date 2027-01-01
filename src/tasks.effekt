@@ -4,9 +4,14 @@ import src/task
 import list
 import option
 
+record Booking(taskId: Int, day: Int, startMinute: Int, endMinute: Int)
+
 interface TaskManagement {
+  def nextTaskId(): Int
   def lookupTask(id: Int): Option[Task]
   def listTasks(): List[Task]
+  def listBookings(): List[Booking]
+  def removeTask(id: Int): Unit
   // Insert a new ID or replace the task at its existing position.
   def saveTask(task: Task): Unit
 }
@@ -17,12 +22,36 @@ def findById(tasks: List[Task], id: Int): Option[Task] = tasks match {
     if (task.id == id) Some(task) else findById(rest, id)
 }
 
-def withTasks[A](initial: List[Task]) { body: => A / TaskManagement }: A = {
+def withTasks[A](initial: List[Task]) { body: => A / TaskManagement }: A =
+  withBookedTasks(initial, []) { body() }
+
+def withBookedTasks[A](initial: List[Task], scheduled: List[Booking]) { body: => A / TaskManagement }: A = {
   var tasks = initial
+  var bookings = scheduled.filter { booking =>
+    findById(initial, booking.taskId) match {
+      case Some(task) => task.completed.not
+      case None() => false
+    }
+  }
+  var nextId = initial.foldLeft(1) { (next, task) =>
+    if (task.id >= next) task.id + 1 else next
+  }
+  def cancelBookings(id: Int): Unit = {
+    bookings = bookings.filter { booking => booking.taskId != id }
+  }
   try { body() } with TaskManagement {
+    def nextTaskId() = resume(nextId)
     def lookupTask(id) = resume(findById(tasks, id))
     def listTasks() = resume(tasks)
+    def listBookings() = resume(bookings)
+    def removeTask(id) = {
+      tasks = tasks.filter { task => task.id != id }
+      cancelBookings(id)
+      resume(())
+    }
     def saveTask(task) = {
+      if (task.id >= nextId) { nextId = task.id + 1 }
+      if (task.completed) { cancelBookings(task.id) }
       tasks = findById(tasks, task.id) match {
         case None() => tasks.append([task])
         case Some(_) => tasks.map { current =>
@@ -34,7 +63,5 @@ def withTasks[A](initial: List[Task]) { body: => A / TaskManagement }: A = {
   }
 }
 
-def nextTaskId(): Int / TaskManagement =
-  (do listTasks()).foldLeft(1) { (next, task) =>
-    if (task.id >= next) task.id + 1 else next
-  }
+def completeTask(task: Task): Unit / TaskManagement =
+  do saveTask(Task(task.id, task.title, task.priority, task.deadline, task.durationMinutes, true))

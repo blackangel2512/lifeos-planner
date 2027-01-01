@@ -18,6 +18,8 @@ def main() = mainSuite("SmartTask Planner") {
     assert(output.any { line => line == "  help  Show available commands" }, true)
     assert(output.any { line => line == "  add   Create a task" }, true)
     assert(output.any { line => line == "  edit  Change one field by task ID" }, true)
+    assert(output.any { line => line.startsWith("  complete ") }, true)
+    assert(output.any { line => line.startsWith("  delete ") }, true)
     assert(output.any { line => line == "  list  Show all tasks" }, true)
     assert(output.any { line => line == "  exit  End the session" }, true)
   }
@@ -82,6 +84,45 @@ def main() = mainSuite("SmartTask Planner") {
   }
 
   val deadline = Deadline(2, 600)
+  test("Completed tasks remain visible and deleted IDs are retired") {
+    val output = runSession([
+      "add", "Study", "high", "2", "09:30", "45",
+      "add", "Read", "low", "3", "14:00", "20",
+      "complete", "1", "delete", "2",
+      "add", "Write", "medium", "4", "15:00", "30",
+      "list", "exit"
+    ])
+    val rows = output.filter { line => line.startsWith("#") }
+    assert(rows.size, 2)
+    assert(rows.any { line => line == "#1 Study | Priority: high | Due: day 2 09:30 | Duration: 45 min | done" }, true)
+    assert(rows.any { line => line.startsWith("#3 Write ") }, true)
+  }
+
+  test("Completion and deletion each release only the affected bookings") {
+    val first = Task(1, "Read", Low(), deadline, 30, false)
+    val second = Task(2, "Write", Medium(), deadline, 30, false)
+    val bookings = [Booking(1, 1, 540, 570), Booking(2, 1, 570, 600)]
+    withBookedTasks([first, second], bookings) {
+      assert((do listBookings()).size, 2)
+      completeTask(first)
+      val remaining = do listBookings()
+      assert(remaining.size, 1)
+      assert(remaining.any { booking => booking.taskId == 2 }, true)
+      do removeTask(2)
+      assert((do listBookings()).isEmpty, true)
+      assert((do lookupTask(2)).isEmpty, true)
+    }
+  }
+
+  test("Unknown IDs cannot complete or remove another task") {
+    val output = runSession([
+      "add", "Read", "low", "3", "14:00", "20",
+      "complete", "99", "delete", "99", "list", "exit"
+    ])
+    assert(output.filter { line => line.startsWith("No task with ID #99.") }.size, 2)
+    assert(output.any { line => line == "#1 Read | Priority: low | Due: day 3 14:00 | Duration: 20 min | open" }, true)
+  }
+
   val study = TaskInput("Study", "high", deadline, 30)
   val existing = Task(42, "Read", Low(), Deadline(1, 540), 15, true)
 
