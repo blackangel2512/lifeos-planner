@@ -1,6 +1,6 @@
 module src/task
 
-import result
+import src/validation
 import string
 type Priority { Low(); Medium(); High() }
 
@@ -19,28 +19,28 @@ record Task(
 // Only editable fields belong in user input.
 record TaskInput(title: String, priority: String, deadline: Deadline, durationMinutes: Int)
 
-def parsePriority(input: String): Result[Priority, String] = input.trim match {
-  case "low" => Success(Low())
-  case "medium" => Success(Medium())
-  case "high" => Success(High())
-  case _ => Failure("Priority must be low, medium or high.")
+def parsePriority(input: String): Validation[Priority] = input.trim match {
+  case "low" => Valid(Low())
+  case "medium" => Valid(Medium())
+  case "high" => Valid(High())
+  case _ => Invalid("Priority must be low, medium or high.")
 }
 
-def validatedTask(id: Int, input: TaskInput, completed: Bool): Result[Task, String] = {
+def validatedTask(id: Int, input: TaskInput, completed: Bool): Validation[Task] = {
   if (input.title.trim == "") {
-    Failure("Title must not be blank.")
+    Invalid("Title must not be blank.")
   } else if (input.durationMinutes <= 0) {
-    Failure("Duration must be a positive number of minutes.")
+    Invalid("Duration must be a positive number of minutes.")
   } else parsePriority(input.priority) match {
-    case Failure(message) => Failure(message)
-    case Success(priority) =>
-      Success(Task(id, input.title, priority, input.deadline, input.durationMinutes, completed))
+    case Invalid(message) => Invalid(message)
+    case Valid(priority) =>
+      Valid(Task(id, input.title, priority, input.deadline, input.durationMinutes, completed))
   }
 }
 
 // The caller allocates the ID and only stores successful results.
-def newTask(id: Int, input: TaskInput): Result[Task, String] =
+def newTask(id: Int, input: TaskInput): Validation[Task] =
   validatedTask(id, input, false)
 
-def editTask(existing: Task, input: TaskInput): Result[Task, String] =
+def editTask(existing: Task, input: TaskInput): Validation[Task] =
   validatedTask(existing.id, input, existing.completed)

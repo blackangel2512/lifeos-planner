@@ -4,7 +4,7 @@ import test
 import src/lib
 import src/task
 import src/time
-import result
+import src/validation
 
 def main() = mainSuite("SmartTask Planner") {
   test("Hello world") {
@@ -16,10 +16,10 @@ def main() = mainSuite("SmartTask Planner") {
 
   test("Identical titles keep distinct task IDs") {
     newTask(1, study) match {
-      case Failure(message) => assert(false, true, message)
-      case Success(first) => newTask(2, study) match {
-        case Failure(message) => assert(false, true, message)
-        case Success(second) => {
+      case Invalid(message) => assert(false, true, message)
+      case Valid(first) => newTask(2, study) match {
+        case Invalid(message) => assert(false, true, message)
+        case Valid(second) => {
           assert(first.title, second.title)
           assert(first.id, 1)
           assert(second.id, 2)
@@ -30,15 +30,15 @@ def main() = mainSuite("SmartTask Planner") {
 
   test("New tasks start unfinished") {
     newTask(42, study) match {
-      case Failure(message) => assert(false, true, message)
-      case Success(task) => assert(task.completed, false)
+      case Invalid(message) => assert(false, true, message)
+      case Valid(task) => assert(task.completed, false)
     }
   }
 
   test("Edits replace editable fields and preserve identity and completion") {
     editTask(existing, study) match {
-      case Failure(message) => assert(false, true, message)
-      case Success(updated) => {
+      case Invalid(message) => assert(false, true, message)
+      case Valid(updated) => {
         assert(updated.id, 42)
         assert(updated.completed, true)
         assert(updated.title, "Study")
@@ -51,9 +51,9 @@ def main() = mainSuite("SmartTask Planner") {
   }
 
   test("Creation and editing report the same invalid field") {
-    def errorMessage(outcome: Result[Task, String]): String = outcome match {
-      case Failure(message) => message
-      case Success(_) => ""
+    def errorMessage(outcome: Validation[Task]): String = outcome match {
+      case Invalid(message) => message
+      case Valid(_) => ""
     }
     def checkInvalid(input: TaskInput, expected: String) = {
       assert(errorMessage(newTask(1, input)), expected)
@@ -68,7 +68,7 @@ def main() = mainSuite("SmartTask Planner") {
 
   test("A failed edit leaves all original fields intact") {
     val invalid = TaskInput("Changed", "unknown", deadline, 90)
-    assert(editTask(existing, invalid).isFailure, true)
+    assert(editTask(existing, invalid).isInvalid, true)
     assert(existing.id, 42)
     assert(existing.title, "Read")
     assert(existing.priority match { case Low() => true; case _ => false }, true)
@@ -81,28 +81,28 @@ def main() = mainSuite("SmartTask Planner") {
 
   test("09:30 is 570 minutes since midnight") {
     assert(parseTime("09:30") match {
-      case Success(minutes) => minutes
-      case Failure(_) => -1
+      case Valid(minutes) => minutes
+      case Invalid(_) => -1
     }, 570)
     assert(formatTime(570) match {
-      case Success(text) => text
-      case Failure(error) => error
+      case Valid(text) => text
+      case Invalid(error) => error
     }, "09:30")
   }
 
   test("09:60 explains the expected time format") {
     assert(parseTime("09:60") match {
-      case Failure(error) => error
-      case Success(_) => ""
+      case Invalid(error) => error
+      case Valid(_) => ""
     }, "Expected HH:MM in 24-hour time (00:00 to 23:59), for example 09:30.")
   }
 
   test("Every minute of the day survives formatting and parsing") {
     def roundTrips(minutes: Int): Bool = formatTime(minutes) match {
-      case Failure(_) => false
-      case Success(text) => parseTime(text) match {
-        case Failure(_) => false
-        case Success(parsed) => parsed == minutes
+      case Invalid(_) => false
+      case Valid(text) => parseTime(text) match {
+        case Invalid(_) => false
+        case Valid(parsed) => parsed == minutes
       }
     }
     var minute = 0
@@ -114,8 +114,8 @@ def main() = mainSuite("SmartTask Planner") {
 
   test("Reject malformed and out-of-range times") {
     def rejected(input: String): Bool = parseTime(input) match {
-      case Failure(_) => true
-      case Success(_) => false
+      case Invalid(_) => true
+      case Valid(_) => false
     }
     assert(rejected("24:00"), true)
     assert(rejected("9:30"), true)

@@ -1,32 +1,32 @@
 module src/time
 
 import string
-import result
+import src/validation
 import partial
 
 val minutesPerHour = 60
 val minutesPerDay = 24 * minutesPerHour
 
-def formatTime(minutes: Int): Result[String, String] = {
+def formatTime(minutes: Int): Validation[String] = {
   if (minutes < 0 || minutes >= minutesPerDay) {
-    Failure("Expected minutes since midnight from 0 to 1439.")
+    Invalid("Expected minutes since midnight from 0 to 1439.")
   } else {
     val hour = minutes / minutesPerHour
     val minute = minutes.rem(minutesPerHour)
-    Success(hour.show.padLeft(2, '0') ++ ":" ++ minute.show.padLeft(2, '0'))
+    Valid(hour.show.padLeft(2, '0') ++ ":" ++ minute.show.padLeft(2, '0'))
   }
 }
 
-def parseTime(input: String): Result[Int, String] = {
+def parseTime(input: String): Validation[Int] = {
   val error = "Expected HH:MM in 24-hour time (00:00 to 23:59), for example 09:30."
   def digit(index: Int): Int / fail = input.substring(index, index + 1).toInt
 
   if (input.length != 5 || input.substring(2, 3) != ":") {
-    Failure(error)
+    Invalid(error)
   } else try {
     val hour = 10 * digit(0) + digit(1)
     val minute = 10 * digit(3) + digit(4)
-    if (hour >= 24 || minute >= minutesPerHour) Failure(error)
-    else Success(hour * minutesPerHour + minute)
-  } with fail { Failure(error) }
+    if (hour >= 24 || minute >= minutesPerHour) Invalid(error)
+    else Valid(hour * minutesPerHour + minute)
+  } with fail { Invalid(error) }
 }

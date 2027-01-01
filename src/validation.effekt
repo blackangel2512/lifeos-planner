@@ -1,0 +1,12 @@
+module src/validation
+
+// Invalid input carries a message that the CLI can display directly.
+type Validation[A] {
+  Valid(value: A)
+  Invalid(message: String)
+}
+
+def isInvalid[A](outcome: Validation[A]): Bool = outcome match {
+  case Invalid(_) => true
+  case Valid(_) => false
+}
