@@ -2,8 +2,15 @@ module src/cli
 
 import io/console
 import string
+import list
+import result
+import exception
+import partial
+import src/task
+import src/tasks
+import src/time
 
-def runCli(): Unit / Console = {
+def runCli(): Unit / { Console, TaskManagement } = {
   do writeLine("SmartTask Planner — Type 'help' for available commands.")
   var running = true
   while (running) {
@@ -12,12 +19,66 @@ def runCli(): Unit / Console = {
     command match {
       case "help" => {
         do writeLine("Available commands")
+        do writeLine("  add   Create a task")
+        do writeLine("  list  Show all tasks")
         do writeLine("  help  Show available commands")
         do writeLine("  exit  End the session")
       }
+      case "add" => addTask()
+      case "list" => showTasks()
       case "exit" => running = false
       case "" => ()
       case _ => do writeLine("Unknown command '" ++ command ++ "'. Type 'help' for available commands.")
     }
+  }
+}
+
+def prompt(label: String): String / Console = {
+  do writeLine(label)
+  (do readLine()).trim
+}
+
+def readNumber(label: String): Int / { Console, throw[String] } = {
+  val input = prompt(label)
+  try { input.toInt } with fail { do throw(label ++ " expected a whole number.") }
+}
+
+def addTask(): Unit / { Console, TaskManagement } = {
+  try {
+    val title = prompt("Title:")
+    val priority = prompt("Priority (low, medium, high):")
+    val day = readNumber("Deadline day:")
+    if (day < 1) { do throw("Deadline day must be at least 1.") }
+    val minute = parseTime(prompt("Deadline time (HH:MM):")).value
+    val duration = readNumber("Duration in minutes:")
+    val input = TaskInput(title, priority, Deadline(day, minute), duration)
+    val task = newTask(nextTaskId(), input).value
+    do saveTask(task)
+    do writeLine("Added task #" ++ task.id.show ++ ".")
+  } with throw[String] { message => do writeLine(message) }
+}
+
+def formatTask(task: Task): String = {
+  val priority = task.priority match {
+    case Low() => "low"
+    case Medium() => "medium"
+    case High() => "high"
+  }
+  val time = formatTime(task.deadline.minuteOfDay) match {
+    case Success(text) => text
+    case Failure(_) => "invalid time"
+  }
+  val status = if (task.completed) "done" else "open"
+  "#" ++ task.id.show ++ " " ++ task.title ++ " | Priority: " ++ priority ++
+    " | Due: day " ++ task.deadline.day.show ++ " " ++ time ++
+    " | Duration: " ++ task.durationMinutes.show ++ " min | " ++ status
+}
+
+def showTasks(): Unit / { Console, TaskManagement } = {
+  val tasks = do listTasks()
+  if (tasks.isEmpty) {
+    do writeLine("No tasks yet. Type 'add' to create your first task.")
+  } else {
+    tasks.foreach { task => do writeLine(formatTask(task)) }
   }
 }

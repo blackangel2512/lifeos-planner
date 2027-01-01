@@ -33,3 +33,8 @@ def withTasks[A](initial: List[Task]) { body: => A / TaskManagement }: A = {
     }
   }
 }
+
+def nextTaskId(): Int / TaskManagement =
+  (do listTasks()).foldLeft(1) { (next, task) =>
+    if (task.id >= next) task.id + 1 else next
+  }

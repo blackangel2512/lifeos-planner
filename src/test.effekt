@@ -15,6 +15,8 @@ def main() = mainSuite("SmartTask Planner") {
     val output = runSession(["help", "exit", "ignored"])
     assert(output.filter { line => line == "planner>" }.size, 2)
     assert(output.any { line => line == "  help  Show available commands" }, true)
+    assert(output.any { line => line == "  add   Create a task" }, true)
+    assert(output.any { line => line == "  list  Show all tasks" }, true)
     assert(output.any { line => line == "  exit  End the session" }, true)
   }
 
@@ -22,6 +24,27 @@ def main() = mainSuite("SmartTask Planner") {
     val output = runSession(["oops", "exit"])
     assert(output.any { line => line == "Unknown command 'oops'. Type 'help' for available commands." }, true)
     assert(output.filter { line => line == "planner>" }.size, 2)
+  }
+
+  test("An empty list explains how to add the first task") {
+    val output = runSession(["list", "exit"])
+    assert(output.any { line => line == "No tasks yet. Type 'add' to create your first task." }, true)
+  }
+
+  test("List shows distinct IDs and scheduling fields for both tasks") {
+    val output = runSession([
+      "add", "Study", "high", "2", "09:30", "45",
+      "add", "Study", "low", "3", "14:00", "20",
+      "list", "exit"
+    ])
+    assert(output.any { line => line == "#1 Study | Priority: high | Due: day 2 09:30 | Duration: 45 min | open" }, true)
+    assert(output.any { line => line == "#2 Study | Priority: low | Due: day 3 14:00 | Duration: 20 min | open" }, true)
+  }
+
+  test("Invalid duration returns to the prompt without saving") {
+    val output = runSession(["add", "Read", "medium", "1", "12:00", "abc", "list", "exit"])
+    assert(output.any { line => line == "Duration in minutes: expected a whole number." }, true)
+    assert(output.any { line => line == "No tasks yet. Type 'add' to create your first task." }, true)
   }
 
   val deadline = Deadline(2, 600)
@@ -185,7 +208,7 @@ def runSession(commands: List[String]): List[String] = {
   var pending = commands
   var output: List[String] = []
   try {
-    runCli()
+    withTasks([]) { runCli() }
     output
   } with Console {
     def readLine() = pending match {
