@@ -3,6 +3,8 @@ module src/test
 import test
 import src/lib
 import src/task
+import src/time
+import result
 
 def main() = mainSuite("SmartTask Planner") {
   test("Hello world") {
@@ -21,5 +23,50 @@ def main() = mainSuite("SmartTask Planner") {
   test("New tasks start unfinished") {
     val task = newTask(42, "Read", Medium(), Deadline(3, 900), 45)
     assert(task.completed, false)
+  }
+
+  test("09:30 is 570 minutes since midnight") {
+    assert(parseTime("09:30") match {
+      case Success(minutes) => minutes
+      case Failure(_) => -1
+    }, 570)
+    assert(formatTime(570) match {
+      case Success(text) => text
+      case Failure(error) => error
+    }, "09:30")
+  }
+
+  test("09:60 explains the expected time format") {
+    assert(parseTime("09:60") match {
+      case Failure(error) => error
+      case Success(_) => ""
+    }, "Expected HH:MM in 24-hour time (00:00 to 23:59), for example 09:30.")
+  }
+
+  test("Every minute of the day survives formatting and parsing") {
+    def roundTrips(minutes: Int): Bool = formatTime(minutes) match {
+      case Failure(_) => false
+      case Success(text) => parseTime(text) match {
+        case Failure(_) => false
+        case Success(parsed) => parsed == minutes
+      }
+    }
+    var minute = 0
+    while (minute < 1440) {
+      assert(roundTrips(minute), true)
+      minute = minute + 1
+    }
+  }
+
+  test("Reject malformed and out-of-range times") {
+    def rejected(input: String): Bool = parseTime(input) match {
+      case Failure(_) => true
+      case Success(_) => false
+    }
+    assert(rejected("24:00"), true)
+    assert(rejected("9:30"), true)
+    assert(rejected("+9:30"), true)
+    assert(rejected("09-30"), true)
+    assert(rejected("aa:bb"), true)
   }
 }
