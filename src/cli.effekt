@@ -1,0 +1,23 @@
+module src/cli
+
+import io/console
+import string
+
+def runCli(): Unit / Console = {
+  do writeLine("SmartTask Planner — Type 'help' for available commands.")
+  var running = true
+  while (running) {
+    do writeLine("planner>")
+    val command = (do readLine()).trim
+    command match {
+      case "help" => {
+        do writeLine("Available commands")
+        do writeLine("  help  Show available commands")
+        do writeLine("  exit  End the session")
+      }
+      case "exit" => running = false
+      case "" => ()
+      case _ => do writeLine("Unknown command '" ++ command ++ "'. Type 'help' for available commands.")
+    }
+  }
+}
