@@ -2,9 +2,24 @@ module src/test
 
 import test
 import src/lib
+import src/task
 
-def main() = mainSuite("lib") {
+def main() = mainSuite("SmartTask Planner") {
   test("Hello world") {
     assert(helloWorld(), "Hello, world!")
+  }
+
+  test("Identical titles keep distinct task IDs") {
+    val first = newTask(1, "Study", High(), Deadline(2, 600), 30)
+    val second = newTask(2, "Study", High(), Deadline(2, 600), 30)
+
+    assert(first.title, second.title)
+    assert(first.id, 1)
+    assert(second.id, 2)
+  }
+
+  test("New tasks start unfinished") {
+    val task = newTask(42, "Read", Medium(), Deadline(3, 900), 45)
+    assert(task.completed, false)
   }
 }

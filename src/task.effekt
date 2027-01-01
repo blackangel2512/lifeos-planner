@@ -1,0 +1,19 @@
+module src/task
+
+type Priority { Low(); Medium(); High() }
+
+// Days are numbered from 1. Minutes count from midnight.
+record Deadline(day: Int, minuteOfDay: Int)
+
+record Task(
+  id: Int,
+  title: String,
+  priority: Priority,
+  deadline: Deadline,
+  durationMinutes: Int,
+  completed: Bool
+)
+
+// The caller allocates a unique ID and preserves it across edits and reloads.
+def newTask(id: Int, title: String, priority: Priority, deadline: Deadline, durationMinutes: Int): Task =
+  Task(id, title, priority, deadline, durationMinutes, false)
