@@ -1,5 +1,7 @@
 module src/task
 
+import result
+import string
 type Priority { Low(); Medium(); High() }
 
 // Days are numbered from 1. Minutes count from midnight.
@@ -14,6 +16,31 @@ record Task(
   completed: Bool
 )
 
-// The caller allocates a unique ID and preserves it across edits and reloads.
-def newTask(id: Int, title: String, priority: Priority, deadline: Deadline, durationMinutes: Int): Task =
-  Task(id, title, priority, deadline, durationMinutes, false)
+// Only editable fields belong in user input.
+record TaskInput(title: String, priority: String, deadline: Deadline, durationMinutes: Int)
+
+def parsePriority(input: String): Result[Priority, String] = input.trim match {
+  case "low" => Success(Low())
+  case "medium" => Success(Medium())
+  case "high" => Success(High())
+  case _ => Failure("Priority must be low, medium or high.")
+}
+
+def validatedTask(id: Int, input: TaskInput, completed: Bool): Result[Task, String] = {
+  if (input.title.trim == "") {
+    Failure("Title must not be blank.")
+  } else if (input.durationMinutes <= 0) {
+    Failure("Duration must be a positive number of minutes.")
+  } else parsePriority(input.priority) match {
+    case Failure(message) => Failure(message)
+    case Success(priority) =>
+      Success(Task(id, input.title, priority, input.deadline, input.durationMinutes, completed))
+  }
+}
+
+// The caller allocates the ID and only stores successful results.
+def newTask(id: Int, input: TaskInput): Result[Task, String] =
+  validatedTask(id, input, false)
+
+def editTask(existing: Task, input: TaskInput): Result[Task, String] =
+  validatedTask(existing.id, input, existing.completed)
