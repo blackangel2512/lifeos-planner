@@ -2,8 +2,10 @@ module main
 
 import io/console
 import src/cli
+import src/tasks
 
 def main(): Unit = {
   with console;
+  with withTasks([]);
   runCli()
 }
