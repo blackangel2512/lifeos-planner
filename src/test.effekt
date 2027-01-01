@@ -6,6 +6,7 @@ import io/console
 import src/task
 import src/tasks
 import list
+import string
 import option
 import src/time
 import result
@@ -16,6 +17,7 @@ def main() = mainSuite("SmartTask Planner") {
     assert(output.filter { line => line == "planner>" }.size, 2)
     assert(output.any { line => line == "  help  Show available commands" }, true)
     assert(output.any { line => line == "  add   Create a task" }, true)
+    assert(output.any { line => line == "  edit  Change one field by task ID" }, true)
     assert(output.any { line => line == "  list  Show all tasks" }, true)
     assert(output.any { line => line == "  exit  End the session" }, true)
   }
@@ -45,6 +47,38 @@ def main() = mainSuite("SmartTask Planner") {
     val output = runSession(["add", "Read", "medium", "1", "12:00", "abc", "list", "exit"])
     assert(output.any { line => line == "Duration in minutes: expected a whole number." }, true)
     assert(output.any { line => line == "No tasks yet. Type 'add' to create your first task." }, true)
+  }
+
+  test("Editing duration preserves ID and all other fields") {
+    val output = runSession([
+      "add", "Study", "high", "2", "09:30", "45",
+      "edit", "1", "duration", "75", "list", "exit"
+    ])
+    assert(output.any { line => line == "#1 Study | Priority: high | Due: day 2 09:30 | Duration: 75 min | open" }, true)
+  }
+
+  test("Unknown ID leaves the entire list unchanged") {
+    val output = runSession([
+      "add", "Study", "high", "2", "09:30", "45",
+      "add", "Read", "low", "3", "14:00", "20",
+      "edit", "99", "list", "exit"
+    ])
+    assert(output.any { line => line == "No task with ID #99. Type 'list' to see tasks." }, true)
+    val rows = output.filter { line => line.startsWith("#") }
+    assert(rows.size, 2)
+    assert(rows.any { line => line == "#1 Study | Priority: high | Due: day 2 09:30 | Duration: 45 min | open" }, true)
+    assert(rows.any { line => line == "#2 Read | Priority: low | Due: day 3 14:00 | Duration: 20 min | open" }, true)
+  }
+
+  test("Individual edits accumulate and invalid changes are discarded") {
+    val output = runSession([
+      "add", "Study", "high", "2", "09:30", "45",
+      "edit", "1", "title", "Read", "edit", "1", "priority", "medium",
+      "edit", "1", "day", "4", "edit", "1", "time", "12:15",
+      "edit", "1", "duration", "0", "list", "exit"
+    ])
+    assert(output.any { line => line == "Duration must be a positive number of minutes." }, true)
+    assert(output.any { line => line == "#1 Read | Priority: medium | Due: day 4 12:15 | Duration: 45 min | open" }, true)
   }
 
   val deadline = Deadline(2, 600)
