@@ -3,6 +3,9 @@ module src/test
 import test
 import src/lib
 import src/task
+import src/tasks
+import list
+import option
 import src/time
 import result
 
@@ -13,6 +16,37 @@ def main() = mainSuite("SmartTask Planner") {
   val deadline = Deadline(2, 600)
   val study = TaskInput("Study", "high", deadline, 30)
   val existing = Task(42, "Read", Low(), Deadline(1, 540), 15, true)
+
+  test("Saving a task makes it available to lookup and listing") {
+    withTasks([]) {
+      assert((do lookupTask(42)).isEmpty, true)
+      do saveTask(existing)
+      assert(taskTitle(42), "Read")
+      assert((do listTasks()).size, 1)
+      assert(findById(do listTasks(), 42).isDefined, true)
+    }
+  }
+
+  test("Updating by ID preserves the other task with the same title") {
+    withTestTasks {
+      do saveTask(Task(1, "Study", Medium(), deadline, 45, false))
+      assert(taskTitle(1), "Study")
+      assert(taskTitle(2), "Read")
+      assert((do listTasks()).size, 2)
+    }
+  }
+
+  test("Fresh test handlers discard changes from previous runs") {
+    withTestTasks {
+      do saveTask(existing)
+      assert((do listTasks()).size, 3)
+    }
+    withTestTasks {
+      assert((do listTasks()).size, 2)
+      assert((do lookupTask(42)).isEmpty, true)
+      assert(taskTitle(1), "Read")
+    }
+  }
 
   test("Identical titles keep distinct task IDs") {
     newTask(1, study) match {
@@ -123,4 +157,14 @@ def main() = mainSuite("SmartTask Planner") {
     assert(rejected("09-30"), true)
     assert(rejected("aa:bb"), true)
   }
+}
+
+// Each invocation starts a fresh handler with the same immutable fixtures.
+def withTestTasks[A] { body: => A / TaskManagement }: A =
+  withTasks([Task(1, "Read", Low(), Deadline(1, 540), 15, false),
+             Task(2, "Read", High(), Deadline(2, 600), 30, true)]) { body() }
+
+def taskTitle(id: Int): String / TaskManagement = do lookupTask(id) match {
+  case Some(task) => task.title
+  case None() => ""
 }
